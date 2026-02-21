@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChurnPro</title>
+  <meta name="description" content="AI-powered churn prediction dashboard" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+  <script src="{{ url_for('static', filename='js/vendor/plotly-2.27.0.min.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='js/app.js') }}"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <div class="brand">
+        <span class="brand-icon">A</span>
+        <span>ChurnPro</span>
+      </div>
+      <nav class="nav" id="navLinks">
+        <button class="nav-link active" data-page="predict">Predict</button>
+        <button class="nav-link" data-page="batch">Batch</button>
+        <button class="nav-link" data-page="insights">Insights</button>
+        <button class="nav-link" data-page="models">Models</button>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="shell hero-inner">
+      <div class="hero-badge">
+        <span class="dot"></span>
+        Powered by XGBoost // 85% ROC-AUC
+      </div>
+      <h1>Predict Customer <span>Churn</span></h1>
+    </div>
+  </section>
+
+  <main class="shell content">
+    <section id="page-predict" class="page active">
+      <div class="section-heading">
+        <span></span>
+        <div>
+          <h2>Customer Profile</h2>
+          <p>// input configuration</p>
+        </div>
+      </div>
+
+      <div class="grid three">
+        <article class="window">
+          <div class="titlebar"><i></i><i></i><i></i><b>demographics.conf</b></div>
+          <div class="panel">
+            <label>Gender<select id="gender"><option>Female</option><option>Male</option></select></label>
+            <label>Senior Citizen<select id="senior"><option value="0">No</option><option value="1">Yes</option></select></label>
+            <label>Partner<select id="partner"><option>Yes</option><option>No</option></select></label>
+            <label>Dependents<select id="dependents"><option>No</option><option>Yes</option></select></label>
+          </div>
+        </article>
+
+        <article class="window">
+          <div class="titlebar"><i></i><i></i><i></i><b>account.conf</b></div>
+          <div class="panel">
+            <label>Tenure <small id="tenure-val">12 mo</small><input id="tenure" type="range" min="0" max="72" value="12" /></label>
+            <label>Contract<select id="contract"><option>Month-to-month</option><option>One year</option><option>Two year</option></select></label>
+            <label>Paperless Billing<select id="paperless"><option>Yes</option><option>No</option></select></label>
+            <label>Payment Method<select id="payment"><option>Electronic check</option><option>Mailed check</option><option>Bank transfer (automatic)</option><option>Credit card (automatic)</option></select></label>
+          </div>
+        </article>
+
+        <article class="window">
+          <div class="titlebar"><i></i><i></i><i></i><b>charges.conf</b></div>
+          <div class="panel">
+            <label>Monthly Charges <small id="monthly-val">$70.0</small><input id="monthly" type="range" min="18" max="120" step="0.5" value="70" /></label>
+            <label>Total Charges<input id="total" type="number" value="840" min="0" step="0.01" /></label>
+          </div>
+        </article>
+      </div>
+
+      <article class="window">
+        <div class="titlebar"><i></i><i></i><i></i><b>services.conf</b></div>
+        <div class="panel service-grid">
+          <label>Phone Service<select id="phone"><option>Yes</option><option>No</option></select></label>
+          <label>Multiple Lines<select id="multiple"><option>No</option><option>Yes</option><option>No phone service</option></select></label>
+          <label>Internet Service<select id="internet"><option>Fiber optic</option><option>DSL</option><option>No</option></select></label>
+          <label>Online Security<select id="security"><option>No</option><option>Yes</option><option>No internet service</option></select></label>
+          <label>Online Backup<select id="backup"><option>No</option><option>Yes</option><option>No internet service</option></select></label>
+          <label>Device Protection<select id="protection"><option>No</option><option>Yes</option><option>No internet service</option></select></label>
+          <label>Tech Support<select id="tech"><option>Yes</option><option>No</option><option>No internet service</option></select></label>
+          <label>Streaming TV<select id="tv"><option>No</option><option>Yes</option><option>No internet service</option></select></label>
+          <label>Streaming Movies<select id="movies"><option>No</option><option>Yes</option><option>No internet service</option></select></label>
+        </div>
+      </article>
+
+      <div class="actions"><button id="predictBtn">Run Prediction</button></div>
+
+      <section id="results" class="results">
+        <div class="grid two">
+          <article class="window">
+            <div class="titlebar"><i></i><i></i><i></i><b>output/churn_probability.out</b></div>
+            <div class="panel center">
+              <div id="gaugeChart" class="chart sm"></div>
+              <div id="riskBadge" class="risk-badge">Awaiting prediction</div>
+            </div>
+          </article>
+
+          <article class="window">
+            <div class="titlebar"><i></i><i></i><i></i><b>output/risk_profile.out</b></div>
+            <div class="panel">
+              <div id="radarChart" class="chart sm"></div>
+            </div>
+          </article>
+        </div>
+
+        <article class="window">
+          <div class="titlebar"><i></i><i></i><i></i><b>output/recommendations.log</b></div>
+          <div id="recList" class="panel stack"></div>
+        </article>
+
+        <div class="grid two">
+          <article class="window danger">
+            <div class="titlebar"><i></i><i></i><i></i><b>output/risk_factors.log</b></div>
+            <div id="riskFactors" class="panel tags"></div>
+          </article>
+          <article class="window success">
+            <div class="titlebar"><i></i><i></i><i></i><b>output/protective_factors.log</b></div>
+            <div id="protectiveFactors" class="panel tags"></div>
+          </article>
+        </div>
+      </section>
+    </section>
+
+    <section id="page-batch" class="page">
+      <div class="section-heading">
+        <span></span>
+        <div><h2>Batch Prediction</h2><p>// upload and bulk scoring</p></div>
+      </div>
+
+      <article class="window">
+        <div class="titlebar"><i></i><i></i><i></i><b>batch_upload.csv</b></div>
+        <div class="panel">
+          <label class="upload" id="uploadZone">
+            <input id="fileInput" type="file" accept=".csv" />
+            <strong>Drop CSV here</strong>
+            <small>or click to browse files</small>
+          </label>
+          <div class="actions left"><button id="downloadTemplateBtn" class="ghost">Download CSV Template</button></div>
+        </div>
+      </article>
+
+      <div id="batchProgress" class="progress-wrap">
+        <div class="progress-track"><div id="batchBar" class="progress-bar"></div></div>
+        <p id="batchText">Processing...</p>
+      </div>
+
+      <section id="batchResults" class="results">
+        <div id="batchMetrics" class="metric-grid"></div>
+        <article class="window">
+          <div class="titlebar"><i></i><i></i><i></i><b>output/batch_results.out</b></div>
+          <div class="panel table-wrap">
+            <table>
+              <thead><tr><th>Customer</th><th>Probability</th><th>Risk</th><th>Contract</th><th>Monthly</th><th>Tenure</th></tr></thead>
+              <tbody id="batchTableBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+    </section>
+
+    <section id="page-insights" class="page">
+      <div class="section-heading">
+        <span></span>
+        <div><h2>Data Insights</h2><p>// behavior patterns</p></div>
+      </div>
+      <div id="insightMetrics" class="metric-grid"></div>
+
+      <div class="grid two">
+        <article class="window"><div class="titlebar"><i></i><i></i><i></i><b>charts/churn_by_contract.svg</b></div><div class="panel"><div id="contractChart" class="chart"></div></div></article>
+        <article class="window"><div class="titlebar"><i></i><i></i><i></i><b>charts/churn_by_internet.svg</b></div><div class="panel"><div id="internetChart" class="chart"></div></div></article>
+        <article class="window"><div class="titlebar"><i></i><i></i><i></i><b>charts/monthly_charges_dist.svg</b></div><div class="panel"><div id="chargesChart" class="chart"></div></div></article>
+        <article class="window"><div class="titlebar"><i></i><i></i><i></i><b>charts/tenure_dist.svg</b></div><div class="panel"><div id="tenureChart" class="chart"></div></div></article>
+      </div>
+
+      <article class="window"><div class="titlebar"><i></i><i></i><i></i><b>charts/churn_by_payment.svg</b></div><div class="panel"><div id="paymentChart" class="chart"></div></div></article>
+    </section>
+
+    <section id="page-models" class="page">
+      <div class="section-heading"><span></span><div><h2>Model Performance</h2><p>// benchmark comparison</p></div></div>
+      <article class="window">
+        <div class="titlebar"><i></i><i></i><i></i><b>output/model_comparison.csv</b></div>
+        <div class="panel table-wrap">
+          <table><thead><tr id="modelTableHead"></tr></thead><tbody id="modelTableBody"></tbody></table>
+        </div>
+      </article>
+      <article class="window"><div class="titlebar"><i></i><i></i><i></i><b>charts/model_performance.svg</b></div><div class="panel"><div id="modelBarChart" class="chart lg"></div></div></article>
+    </section>
+  </main>
+</body>
+</html>
